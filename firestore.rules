@@ -1,0 +1,44 @@
+rules_version = '2';
+// Firebase 콘솔 → Firestore Database → 규칙 탭에 그대로 붙여 넣고 "게시"를 누르세요.
+// ADMIN_EMAIL 자리에 firebase-config.js의 MUDANG_ADMIN_EMAIL과 같은 이메일을 넣으세요.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email == 'ADMIN_EMAIL';
+    }
+
+    // 플레이어 계정(닉네임 + 비밀번호 해시): 새로 만들기만 되고 덮어쓰기는 안 됨
+    match /acct/{key} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(['nick', 'salt', 'hash']);
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // 클라우드 세이브와 랭킹
+    match /save/{key} {
+      allow read: if true;
+      allow create, update: if request.resource.data.s is string && request.resource.data.s.size() < 900000;
+      allow delete: if isAdmin();
+    }
+    match /rank/{key} {
+      allow read: if true;
+      allow create, update: if request.resource.data.nick is string;
+      allow delete: if isAdmin();
+    }
+
+    // 관리자 원격 조정: 전체 공지, 개인 편지·선물, 공지/이벤트/퀴즈/숨김 설정
+    match /bcast/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /dm/{key}/m/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /cfg/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}
